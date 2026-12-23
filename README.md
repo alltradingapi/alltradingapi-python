@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/alltradingapi/alltradingapi-python@v1.0.2/assets/hero.svg" alt="All Trading API" width="100%">
+  <img src="https://cdn.jsdelivr.net/gh/alltradingapi/alltradingapi-python@v1.1.0/assets/hero.svg" alt="All Trading API" width="100%">
 </p>
 
 # alltradingapi
@@ -16,7 +16,7 @@ signals and market analysis for Quotex, Pocket Option and Binolla.
 
 | | |
 |---|---|
-| [![PyPI](https://img.shields.io/pypi/v/alltradingapi.svg?v=1.0.3)](https://pypi.org/project/alltradingapi/) | [![Python](https://img.shields.io/pypi/pyversions/alltradingapi.svg?v=1.0.3)](https://pypi.org/project/alltradingapi/) |
+| [![PyPI](https://img.shields.io/pypi/v/alltradingapi.svg?v=1.1.0)](https://pypi.org/project/alltradingapi/) | [![Python](https://img.shields.io/pypi/pyversions/alltradingapi.svg?v=1.1.0)](https://pypi.org/project/alltradingapi/) |
 | [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE) | |
 
 ## Install

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
 ### Added
 
 - Pocket Option and Binolla: `ata.pocket` and `ata.binolla` with assets, candles,
@@ -35,3 +37,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - README badge fix. Older versions are listed on the
   [releases page](https://github.com/alltradingapi/alltradingapi-python/releases).
+
+[1.1.0]: https://github.com/alltradingapi/alltradingapi-python/releases/tag/v1.1.0
