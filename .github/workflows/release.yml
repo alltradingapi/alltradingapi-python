@@ -62,7 +62,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "Quotex candles, assets, saved candles, candle history, chart images and trade result checks."
+            echo "Quotex, Pocket Option and Binolla market data, signals and analysis."
+            echo
+            echo "What changed: https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md"
             echo
             echo "- Zero dependencies, standard library only"
             echo "- Sync and async clients"
