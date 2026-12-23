@@ -352,9 +352,22 @@ def test_gate_pass_state_cached(update_cache_dir: str, monkeypatch: pytest.Monke
 
 
 def test_gate_ci_env_never_prompts(update_cache_dir: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Detection is left on auto: in CI the gate must block without asking, and
+    # must never start a real `pip install`.
+    def never(*_args: Any) -> Any:
+        raise AssertionError("the gate must not prompt or install in CI")
+
     monkeypatch.setenv("CI", "true")
+    monkeypatch.setattr(update_module.subprocess, "run", never)
     with pytest.raises(UpdateRequiredError):
-        _gate(monkeypatch, "2.0.0", update_cache_dir, interactive=True)
+        _gate(
+            monkeypatch,
+            "2.0.0",
+            update_cache_dir,
+            interactive=None,
+            installer=never,
+            input_fn=never,
+        )
 
 
 def test_install_update_subprocess(monkeypatch: pytest.MonkeyPatch) -> None:

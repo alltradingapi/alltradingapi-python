@@ -20,6 +20,7 @@ MANIFEST
 .venv-new/
 .venv-final/
 .venv-old/
+.venv-check/
 venv/
 env/
 

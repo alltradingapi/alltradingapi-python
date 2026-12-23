@@ -204,7 +204,7 @@ def test_constants_sane() -> None:
     assert _config.BASE_URL == "https://alltradingapi.com"
     assert len(_config.TIMEFRAME_LABELS) == 14
     assert _config.TIMEFRAME_SECONDS["4h"] == 14400
-    assert len(_config.PRODUCTS) == 6
+    assert len(_config.PRODUCTS) == len(set(_config.PRODUCTS)) == 33
     assert _config.ENV_KEY_PREFIX == "ATA_KEY_"
 
 
@@ -300,6 +300,8 @@ def test_deflate_decompression(server_url: Any = None) -> None:
             return body
 
     class FakeConn:
+        sock = None
+
         def __init__(self, headers: dict, body: bytes) -> None:
             self._raw = FakeRaw(headers, body)
 

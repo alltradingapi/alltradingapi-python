@@ -22,6 +22,7 @@ __all__ = [
     "RateLimitError",
     "ServerError",
     "UpstreamError",
+    "MaintenanceError",
     "TransportError",
     "TimeoutError_",
     "UpdateRequiredError",
@@ -133,6 +134,25 @@ class UpstreamError(ServerError):
     code = "upstream_error"
 
 
+class MaintenanceError(ServerError):
+    """HTTP 503 while the API is switched off for maintenance.
+
+    Not retried automatically; ``retry_after`` says when to try again.
+    """
+
+    code = "maintenance"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        retry_after: float | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(message, **kwargs)
+        self.retry_after = retry_after
+
+
 class TransportError(ALLError):
     """Network-level failure: DNS, TCP, TLS."""
 
@@ -183,6 +203,17 @@ def update_hint(command: str = "pip install --upgrade alltradingapi") -> str:
     return f"Run: {command}"
 
 
+def is_maintenance(status: int, body: bytes) -> bool:
+    """True for the API's planned-maintenance answer."""
+    if status != 503:
+        return False
+    try:
+        decoded = json.loads(body.decode("utf-8", errors="replace"))
+    except ValueError:
+        return False
+    return isinstance(decoded, dict) and decoded.get("maintenance") is True
+
+
 def error_from_response(
     status: int,
     body: bytes,
@@ -230,6 +261,13 @@ def error_from_response(
                 "client-side, so a 400 usually means the server-side set "
                 "changed."
             ),
+            status=status,
+            payload=payload,
+            url=safe_url,
+        )
+    if status == 422:
+        return ValidationError(
+            msg("The API could not use this request (422). Check the asset symbol and values."),
             status=status,
             payload=payload,
             url=safe_url,
@@ -289,6 +327,14 @@ def error_from_response(
             status=status,
             payload=payload,
             url=safe_url,
+        )
+    if is_maintenance(status, body):
+        return MaintenanceError(
+            msg("The API is under maintenance (503). Try again later."),
+            status=status,
+            payload=payload,
+            url=safe_url,
+            retry_after=retry_after,
         )
     if 500 <= status <= 599:
         return ServerError(

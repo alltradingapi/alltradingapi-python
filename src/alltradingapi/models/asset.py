@@ -10,7 +10,7 @@ __all__ = ["Asset"]
 
 
 class Asset(APIObject):
-    """A tradable Quotex asset with live open/closed state and payout."""
+    """A tradable asset with live open/closed state and payout."""
 
     __slots__ = ()
 

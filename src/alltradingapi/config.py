@@ -17,6 +17,9 @@ PYPI_PACKAGE = "alltradingapi"
 # ---------------------------------------------------------------------------
 DEFAULT_TIMEOUT = 30.0  # read timeout, seconds
 DEFAULT_CONNECT_TIMEOUT = 10.0  # connect timeout, seconds
+ANALYSIS_TIMEOUT = 60.0  # analyzers, market trend and future signals work longer
+CHECK_TIMEOUT = 190.0  # reading a chart image can take minutes
+MAX_IMAGE_BYTES = 20 * 1024 * 1024  # upload limit of the image check
 DEFAULT_MAX_RETRIES = 2  # extra attempts after the first
 DEFAULT_BACKOFF_FACTOR = 0.5  # seconds, exponential with full jitter
 DEFAULT_RETRY_STATUSES = (429, 500, 502, 503, 504)
@@ -57,12 +60,44 @@ PRODUCTS = (
     "quotex-quotes",
     "quotex-realtime",
     "quotex-saved",
+    "quotex-timeframes",
     "quotex-screenshots",
     "quotex-results",
+    "quotex-signals",
+    "quotex-future",
+    "quotex-check",
+    "quotex-analyzer",
+    "quotex-analyzer-v4",
+    "quotex-analyzer-v5",
+    "quotex-analyzer-v6",
+    "quotex-market-trend",
+    "pocket-assets",
+    "pocket-quotes",
+    "pocket-realtime",
+    "pocket-saved",
+    "pocket-timeframes",
+    "pocket-screenshots",
+    "pocket-results",
+    "pocket-analyzer-v4",
+    "pocket-market-trend",
+    "binolla-assets",
+    "binolla-quotes",
+    "binolla-realtime",
+    "binolla-saved",
+    "binolla-timeframes",
+    "binolla-screenshots",
+    "binolla-results",
+    "binolla-analyzer-v4",
+    "binolla-market-trend",
 )
 
 # Asset symbols are validated before any request is made.
 ASSET_PATTERN = r"^[A-Za-z0-9_]{2,40}$"
+ASSET_PATTERNS = {
+    "quotex": ASSET_PATTERN,
+    "pocket": r"^#?[A-Za-z0-9_]{2,40}$",  # stocks look like #AAPL
+    "binolla": r"^[A-Za-z0-9_][A-Za-z0-9_.]{1,39}$",  # some look like 0700.HK_otc
+}
 
 TIMEFRAME_LABELS = (
     "5s",

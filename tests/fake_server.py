@@ -64,6 +64,10 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(429, {"error": "Rate limit reached."}, {"Retry-After": "1"})
         elif path == "/qx_500":
             self._json(500, {"error": "boom"})
+        elif path == "/qx_maintenance":
+            self._json(
+                503, {"error": "Under maintenance.", "maintenance": True}, {"Retry-After": "600"}
+            )
         elif path == "/qx_502":
             self._json(502, {"error": "Upstream feed failure / insufficient candles."})
         elif path == "/qx_400":
@@ -84,12 +88,13 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
-        elif path == "/qx_candles":
+        elif path in ("/qx_candles", "/po_candles"):
             self._json(200, _load_json("candles.json"))
         else:
             self._json(404, {"error": "not found"})
 
     def do_POST(self) -> None:
+        _Handler.last_user_agent = self.headers.get("User-Agent")
         path = self.path.split("?")[0]
         length = int(self.headers.get("Content-Length", 0) or 0)
         self.rfile.read(length)
@@ -97,6 +102,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(429, {"error": "Rate limit reached."}, {"Retry-After": "1"})
         elif path == "/qx_500":
             self._json(500, {"error": "boom"})
+        elif path == "/qx_check":
+            self._json(200, {"asset": "EURUSD_otc"})
         else:
             self._json(404, {"error": "not found"})
 

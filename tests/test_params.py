@@ -24,9 +24,9 @@ def test_unknown_param_rejected() -> None:
     assert "asset" in excinfo.value.message  # allowed names listed
 
 
-def test_removed_endpoints_rejected() -> None:
-    # v1 ships six endpoints only; anything else must fail client-side.
-    for endpoint in ("signal", "future", "check", "analyzer", "market_trend"):
+def test_unknown_endpoints_rejected() -> None:
+    # Analyzers are named by version; anything else must fail client-side.
+    for endpoint in ("signals", "analyzer", "analyzer_v7", "stream"):
         with pytest.raises(ValidationError):
             validate_params(endpoint, asset="EURUSD_otc")
 
@@ -152,8 +152,32 @@ def test_no_extra_params_documented() -> None:
             "period",
         },
         "saved": {"asset", "timeframe", "timezone", "count", "raw", "nocache"},
-        "screenshot": {"asset", "timeframe", "timezone", "time", "result", "names"},
-        "result": {"asset", "time", "direction", "timeframe", "timezone", "mtg"},
+        "screenshot": {
+            "asset",
+            "timeframe",
+            "timezone",
+            "time",
+            "result",
+            "names",
+            "theme",
+            "ema",
+            "ema_period",
+            "channel",
+            "snr",
+            "patterns",
+            "pattern",
+            "ptarget",
+            "zigzag",
+            "zz_depth",
+            "zz_deviation",
+            "zz_backstep",
+            "zzf",
+        },
+        "result": {"asset", "date", "time", "direction", "timeframe", "timezone", "mtg"},
+        "timeframes": set(),
+        "check": set(),
+        "signal": {"asset", "timeframe", "timezone"},
+        "analyzer_v3": {"asset", "timeframe", "timezone"},
     }
     for endpoint, names in expected.items():
         assert set(allowed_params(endpoint)) == names

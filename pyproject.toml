@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "alltradingapi"
 version = "1.0.3"
-description = "Quotex candles, assets, saved candles, candle history, chart images and trade result checks - zero dependencies, sync + async."
+description = "Quotex, Pocket Option and Binolla candles, assets, saved candles, chart images, result checks, signals and market analysis - zero dependencies, sync + async."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -13,7 +13,7 @@ authors = [
     { name = "All Trading API", email = "admin@alltradingapi.com" },
 ]
 keywords = [
-    "quotex", "trading", "api", "binary-options", "market-data",
+    "quotex", "pocket-option", "binolla", "trading", "api", "binary-options", "market-data",
     "candles", "signals", "forex", "otc", "analysis", "sdk",
 ]
 classifiers = [
@@ -39,7 +39,7 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://alltradingapi.com"
-Documentation = "https://github.com/alltradingapi/alltradingapi-python/tree/main/docs"
+Documentation = "https://alltradingapi.com/docs"
 Repository = "https://github.com/alltradingapi/alltradingapi-python"
 Changelog = "https://github.com/alltradingapi/alltradingapi-python/blob/main/CHANGELOG.md"
 Issues = "https://github.com/alltradingapi/alltradingapi-python/issues"

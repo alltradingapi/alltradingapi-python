@@ -36,6 +36,7 @@ from .errors import (
     TimeoutError_,
     TransportError,
     error_from_response,
+    is_maintenance,
 )
 from .logging_ import http_debug_line, logger
 from .utils import redact_url
@@ -271,7 +272,9 @@ class Transport:
                 return response
 
             # Error statuses are mapped to SDK errors; some are retried.
-            if self._should_retry_status(method, status, attempt, post_retries_used):
+            if not is_maintenance(status, response.content) and self._should_retry_status(
+                method, status, attempt, post_retries_used
+            ):
                 post_retries_used += 1
                 last_error = None
                 self._sleep_backoff(attempt, response.header("retry-after"))
@@ -316,6 +319,8 @@ class Transport:
 
         conn = self._connection()
         conn.timeout = read_timeout
+        if conn.sock is not None:  # a reused connection keeps its old timeout
+            conn.sock.settimeout(read_timeout)
         started = time.monotonic()
         conn.request(method, url, body=body, headers=headers)
         raw = conn.getresponse()

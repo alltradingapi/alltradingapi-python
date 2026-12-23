@@ -13,9 +13,12 @@ Rules enforced here:
 * invalid enum             -> ValidationError listing valid values
 * booleans serialise as    -> "true" when True; omitted when False
                               (the server rejects `param=false` with a 400)
+* on-by-default switches   -> "true" / "false", both sent
 * ``None`` values          -> omitted entirely from the query string
-* asset format             -> validated against ^[A-Za-z0-9_]{2,40}$ (input is
-                              trimmed for validation but never mutated)
+* asset format             -> validated against the broker's symbol pattern
+                              (input is trimmed but never otherwise changed)
+* broker differences       -> Pocket Option and Binolla take fewer candle
+                              parameters than Quotex
 """
 
 from __future__ import annotations
@@ -23,11 +26,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .config import TIMEFRAME_LABELS
+from .config import ASSET_PATTERNS, TIMEFRAME_LABELS
 from .errors import ValidationError
 from .utils import coerce_bool_str, is_valid_asset, is_valid_date, is_valid_time
 
-__all__ = ["validate_params", "allowed_params", "ENDPOINT_PARAMS"]
+__all__ = ["validate_params", "validate_for", "allowed_params", "ENDPOINT_PARAMS"]
 
 # ---------------------------------------------------------------------------
 # Spec language
@@ -36,6 +39,8 @@ StrParam = "str"
 IntParam = "int"
 FloatParam = "float"
 BoolParam = "bool"
+SwitchParam = "switch"  # may be on by default at the server, so False is sent too
+OnOffParam = "onoff"  # "on" / "off"
 
 
 def _tf_timeframe(value: str) -> str:
@@ -77,14 +82,29 @@ def _csv_timeframes(value: Any) -> str:
     return ",".join(parts)
 
 
-def _asset(value: str) -> str:
+def _asset(value: str, broker: str = "quotex") -> str:
     asset = str(value).strip()
-    if not is_valid_asset(asset):
+    if not is_valid_asset(asset, broker):
         raise ValidationError(
             f"Invalid asset {value!r}. Asset symbols look like 'EURUSD_otc' or "
-            "'AUDCAD' and must match ^[A-Za-z0-9_]{2,40}$."
+            f"'AUDCAD' and must match {ASSET_PATTERNS[broker]}."
         )
     return asset
+
+
+def _asset_list(value: str, broker: str = "quotex") -> str:
+    """One asset or a comma-separated list of up to 20."""
+    parts = [p.strip() for p in str(value).split(",") if p.strip()]
+    if not 1 <= len(parts) <= 20:
+        raise ValidationError(f"Parameter 'asset' takes 1 to 20 assets; got {len(parts)}.")
+    return ",".join(_asset(p, broker) for p in parts)
+
+
+def _theme(value: str) -> str:
+    theme = str(value).strip().lower()
+    if not re.fullmatch(r"[a-z0-9_]{1,20}", theme):
+        raise ValidationError(f"Invalid theme {value!r}. Themes look like '1' or '6'.")
+    return theme
 
 
 # name -> (type, required, choices, min, max, transformer, default)
@@ -174,11 +194,27 @@ ENDPOINT_PARAMS: dict[str, dict[str, _Rule]] = {
         "timeframe": _rule(StrParam, choices=_TIMEFRAMES_TF, default="1m"),
         "timezone": _s(),
         "time": _rule(StrParam, transform=_time_str),
-        "result": _s(doc="Trade-result filter shown on the chart."),
+        "result": _s(doc="Trade-result badge shown on the chart, e.g. win or lose."),
         "names": _s(doc="Pattern names overlay."),
+        "theme": _rule(StrParam, transform=_theme, default="1"),
+        "ema": _rule(SwitchParam, default=True),
+        "ema_period": _rule(IntParam, min_value=2, max_value=200),
+        "channel": _rule(SwitchParam, choices=("mid",), default=True),
+        "snr": _rule(StrParam, choices=("old", "all")),
+        "patterns": _rule(SwitchParam, choices=("all",), default=False),
+        "pattern": _s(doc="Only this pattern, e.g. DOUBLE_TOP."),
+        "ptarget": _rule(SwitchParam, default=True),
+        "zigzag": _rule(SwitchParam, default=False),
+        "zz_depth": _rule(IntParam, min_value=1, max_value=100),
+        "zz_deviation": _rule(FloatParam, min_value=0, max_value=100),
+        "zz_backstep": _rule(IntParam, min_value=0, max_value=50),
+        "zzf": _rule(FloatParam, min_value=0.01, max_value=0.2),
     },
+    "timeframes": {},
+    "check": {},
     "result": {
         "asset": _rule(StrParam, required=True, transform=_asset),
+        "date": _rule(StrParam, transform=_date_str),
         "time": _rule(StrParam, required=True, transform=_time_str),
         "timeframe": _rule(StrParam, choices=_TIMEFRAMES_TF, default="1m"),
         "timezone": _s(),
@@ -189,22 +225,93 @@ ENDPOINT_PARAMS: dict[str, dict[str, _Rule]] = {
 
 ENDPOINT_PARAMS["history"] = dict(ENDPOINT_PARAMS["candles"])
 
-_ASSET_RE = re.compile(r"^[A-Za-z0-9_]{2,40}$")
+# Next-candle signal and analyzer v3: the three basic parameters.
+ENDPOINT_PARAMS["signal"] = {
+    "asset": _rule(StrParam, required=True, transform=_asset),
+    "timeframe": _rule(StrParam, choices=_TIMEFRAMES_TF, default="1m"),
+    "timezone": _s(),
+}
+ENDPOINT_PARAMS["analyzer_v3"] = dict(ENDPOINT_PARAMS["signal"])
+
+ENDPOINT_PARAMS["future"] = {
+    "start_time": _rule(StrParam, required=True, transform=_time_str),
+    "end_time": _rule(StrParam, required=True, transform=_time_str),
+    "asset": _rule(StrParam, transform=_asset_list, doc="One asset or a comma-separated list."),
+    "timezone": _s(),
+    "timeframe": _rule(StrParam, choices=_TIMEFRAMES_TF, default="1m"),
+    "days": _rule(IntParam, min_value=1, max_value=30, default=3),
+    "mode": _rule(StrParam, choices=("blackout", "flow", "normal"), default="blackout"),
+    "min_percentage": _rule(FloatParam, min_value=0, max_value=100, default=50),
+    "filter": _rule(IntParam, min_value=1, max_value=2, default=1),
+    "separate": _rule(IntParam, min_value=0, max_value=1, default=1),
+    "data_type": _rule(StrParam, choices=("today", "preday", "preday2")),
+    "start_date": _rule(StrParam, transform=_date_str),
+    "end_date": _rule(StrParam, transform=_date_str),
+    "adb_percentage": _rule(FloatParam, min_value=0, max_value=100, default=50),
+    "advancebacktest": _rule(OnOffParam, default=False),
+    "removeduplicate": _rule(OnOffParam, default=False),
+}
 
 
-def allowed_params(endpoint: str) -> tuple[str, ...]:
+def _deep_params(low_count: int, high_count: int) -> dict[str, _Rule]:
+    """Parameters shared by analyzer v4/v5/v6 and market trend."""
+    return {
+        "asset": _rule(StrParam, required=True, transform=_asset),
+        "timeframe": _rule(StrParam, choices=_TIMEFRAMES_TF, default="1m"),
+        "timezone": _s(),
+        "timeframes": _rule(StrParam, transform=_csv_timeframes, default="1m,5m,15m"),
+        "market_type": _rule(StrParam, choices=("auto", "otc", "real"), default="auto"),
+        "hours": _rule(IntParam, min_value=1, max_value=24, default=2),
+        "count": _rule(IntParam, min_value=low_count, max_value=high_count, default=300),
+        "backtest": _rule(SwitchParam, default=True),
+        "backtest_bars": _rule(IntParam, min_value=20, max_value=500, default=120),
+        "all_strategies": _rule(SwitchParam, default=True),
+        "check_open": _rule(SwitchParam, default=True),
+    }
+
+
+for _version in ("v4", "v5", "v6"):
+    ENDPOINT_PARAMS["analyzer_" + _version] = _deep_params(50, 2000)
+ENDPOINT_PARAMS["market_trend"] = _deep_params(60, 1500)
+
+# Calls that exist for Quotex only.
+_QUOTEX_CALLS = ("signal", "future", "check", "analyzer_v3", "analyzer_v5", "analyzer_v6")
+# Where Pocket Option and Binolla take fewer parameters than Quotex.
+_FEWER_NAMES: dict[str, tuple[str, ...]] = {
+    "assets": (),
+    "candles": ("asset", "hours", "timeframe", "timezone"),
+    "history": ("asset", "hours", "timeframe", "timezone"),
+}
+
+
+def _table(endpoint: str, broker: str) -> dict[str, _Rule] | None:
+    table = ENDPOINT_PARAMS.get(endpoint)
+    if table is None or broker == "quotex":
+        return table
+    if endpoint in _QUOTEX_CALLS:
+        return None
+    names = _FEWER_NAMES.get(endpoint)
+    return table if names is None else {n: r for n, r in table.items() if n in names}
+
+
+def allowed_params(endpoint: str, broker: str = "quotex") -> tuple[str, ...]:
     """Return the documented parameter names for *endpoint*."""
-    return tuple(ENDPOINT_PARAMS.get(endpoint, {}).keys())
+    return tuple((_table(endpoint, broker) or {}).keys())
 
 
 def validate_params(endpoint: str, **params: Any) -> list[tuple[str, str]]:
-    """Validate and serialise *params* for *endpoint*.
+    """Validate and serialise *params* for the Quotex *endpoint*.
 
     Returns an ordered ``[(name, value), ...]`` list ready for urlencode.
     Raises :class:`ValidationError` before any network I/O when a parameter is
     unknown, out of range, an invalid enum, or of the wrong type.
     """
-    table = ENDPOINT_PARAMS.get(endpoint)
+    return validate_for("quotex", endpoint, params)
+
+
+def validate_for(broker: str, endpoint: str, params: dict[str, Any]) -> list[tuple[str, str]]:
+    """:func:`validate_params` for any broker."""
+    table = _table(endpoint, broker)
     if table is None:
         raise ValidationError(f"Unknown endpoint {endpoint!r}.")
 
@@ -230,11 +337,21 @@ def validate_params(endpoint: str, **params: Any) -> list[tuple[str, str]]:
             # The server rejects `param=false` with a 400 ("not available on
             # this API"); false is the server default, so simply omit it.
             continue
-        out.append((name, _serialize(name, rule, value)))
+        out.append((name, _serialize(name, rule, value, broker)))
     return out
 
 
-def _serialize(name: str, rule: _Rule, value: Any) -> str:
+def _serialize(name: str, rule: _Rule, value: Any, broker: str = "quotex") -> str:
+    if rule.kind in (SwitchParam, OnOffParam):
+        if isinstance(value, bool):
+            if rule.kind == OnOffParam:
+                return "on" if value else "off"
+            return coerce_bool_str(value)
+        if isinstance(value, str) and value in (rule.choices or ()):
+            return value
+        words = ["True", "False", *(repr(c) for c in rule.choices or ())]
+        raise ValidationError(f"Parameter '{name}' expects {' or '.join(words)}; got {value!r}.")
+
     if rule.kind == BoolParam:
         if not isinstance(value, bool):
             raise ValidationError(
@@ -252,12 +369,14 @@ def _serialize(name: str, rule: _Rule, value: Any) -> str:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValidationError(f"Parameter '{name}' expects a number; got {value!r}.")
         _check_range(name, rule, float(value))
-        return repr(float(value))
+        return str(value)
 
     # StrParam
     if not isinstance(value, str):
         raise ValidationError(f"Parameter '{name}' expects a string; got {value!r}.")
-    if rule.transform is not None:
+    if rule.transform in (_asset, _asset_list):
+        value = rule.transform(value, broker)
+    elif rule.transform is not None:
         value = rule.transform(value)
     if rule.choices is not None:
         if value not in rule.choices:

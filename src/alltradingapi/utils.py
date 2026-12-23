@@ -8,6 +8,8 @@ from collections.abc import Iterable
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from .config import ASSET_PATTERNS
+
 __all__ = [
     "redact_url",
     "REDACTED",
@@ -48,9 +50,9 @@ def normalize_asset(asset: str) -> str:
     return asset.strip()
 
 
-def is_valid_asset(asset: str) -> bool:
-    """True when *asset* matches the server's documented symbol regex."""
-    return bool(ASSET_RE.match(normalize_asset(asset)))
+def is_valid_asset(asset: str, broker: str = "quotex") -> bool:
+    """True when *asset* matches the broker's documented symbol regex."""
+    return bool(re.match(ASSET_PATTERNS[broker], normalize_asset(asset)))
 
 
 def is_valid_time(value: str) -> bool:
